@@ -657,11 +657,13 @@ static class DataBuilderTests
             ]), _ => throw new Exception("no external buffers"));
             check(nodes.Select(n => n.Name).SequenceEqual(["root", "bolt", "handle", "body", "body_lod1"]) && nodes[2].Parent == 1, "The node tree is not read parents first: " + string.Join(", ", nodes.Select(n => $"{n.Name}<{n.Parent}")));
             var model = ModelUnit.Build(nodes, new Dictionary<string, ulong> { ["Body"] = 0x1111, ["Grip"] = 0x2222 }, null);
-            check(model.Joints[0].Name == ModelUnit.Root && model.Joints.Select(j => j.Name).Skip(1).SequenceEqual(nodes.Select(n => n.Name)) && model.Joints[2].Parent == 1,
+            check(model.Joints[0].Name == ModelUnit.Root && model.Joints.Select(j => j.Name).Skip(1).Take(nodes.Count).SequenceEqual(nodes.Select(n => n.Name)) && model.Joints[2].Parent == 1,
                 "Every node is not a joint under the root.");
             check(model.Joints[2].Translation.Zip(new[] { 0, 0.3, 0.1 }).All(p => Math.Abs(p.First - p.Second) < 1e-6), "A node's position is not turned to Z-up: " + string.Join(", ", model.Joints[2].Translation));
             check(model.Meshes.Select(m => (m.Name, m.Lod, m.Shadow)).SequenceEqual([("lod0", 0, false), ("lod0_shadow", 0, true), ("lod1", 1, false)]),
                 "LODs and shadow casters are not named: " + string.Join(", ", model.Meshes.Select(m => m.Name)));
+            check(model.Meshes.All(m => m.Joint > nodes.Count && model.Joints[m.Joint].Name == m.Name && model.Joints[m.Joint].Parent == 0) && model.Joints.Count == 9,
+                "Each mesh is not on a joint of its own, named as it, under the root.");
             var lod0 = model.Meshes[0];
             var body = lod0.Parts.Single(p => p.Material == "Body");
             check(body.Vertices.Select(v => v.Joint).Distinct().Order().SequenceEqual([3, 4]) && lod0.Parts.Single(p => p.Material == "Grip").Vertices.All(v => v.Joint == 4),
@@ -674,10 +676,13 @@ static class DataBuilderTests
             uint U(int at) => BinaryPrimitives.ReadUInt32LittleEndian(main.AsSpan(at));
             check(U(0x28) == 2 && U(0x2C) == 0xA4CD36 && U(0x80) == 0 && U(0x3C) == 0x80 && U(0x38) == 0x90, "The header is not a weapon unit's.");
             var joints = (int)U(0x34);
-            check(U(joints) == 6 && U(joints + 16 + 132 * 6) == EngineHash.Id32(ModelUnit.Root) && U((int)U(0x64)) == 3 && U((int)U(0x60)) == 3 && U((int)U(0x5C)) == 2,
-                "The unit does not hold its 6 joints, 3 meshes and 2 vertex layouts.");
+            check(U(joints) == 9 && U(joints + 16 + 132 * 9) == EngineHash.Id32(ModelUnit.Root) && U((int)U(0x64)) == 3 && U((int)U(0x60)) == 3 && U((int)U(0x5C)) == 2,
+                "The unit does not hold its 9 joints, 3 meshes and 2 vertex layouts.");
+            var meshes = (int)U(0x64);
+            var mesh0 = meshes + (int)U(meshes + 4);
+            check(U(mesh0 + 0x2C) == 6 && U(mesh0 + 0x30) == 6 && U(mesh0 + 0x28) == EngineHash.Id32("lod0"), "Mesh lod0 is not placed by its own joint.");
             // the handle joint's world matrix (stored transposed) is its position; its inverse bind in mesh 0's skeleton map undoes it
-            var handleWorld = joints + 16 + 64 * 6 + 64 * 3;
+            var handleWorld = joints + 16 + 64 * 9 + 64 * 3;
             check(Math.Abs(BitConverter.ToSingle(main, handleWorld + 52) - 0.3) < 1e-6 && Math.Abs(BitConverter.ToSingle(main, handleWorld + 56) - 0.1) < 1e-6,
                 "The handle's world position is not stored.");
             var lods = (int)U(0x30);

@@ -6,7 +6,7 @@ namespace HellForge.Core.GameData;
 // under the root joint StingrayEntityRoot, turned from glTF's Y-up to the game's Z-up: (x, y, z) -> (x, -z, y), so +Y
 // forward in Blender stays +Y. A mesh's vertices are rigid on its own node, or on the joint a skin weights most. Node
 // names give the LOD (suffix _lod1 to _lod7; none is LOD 0) and shadow casters (suffix _shadow); a LOD without a shadow
-// caster casts its own geometry, except the last of several.
+// caster casts its own geometry, except the last of several. Each mesh (lod0, lod0_shadow, ...) gets a joint of its own.
 public static partial class ModelUnit
 {
     public const string Root = "StingrayEntityRoot";
@@ -27,6 +27,14 @@ public static partial class ModelUnit
         }
         if (parts.Count == 0) throw new InvalidDataException("the model has no meshes.");
         var meshes = Meshes(parts);
+        // Each mesh hangs on a joint of its own, named as the mesh, as on the game's units: drawn from the root joint,
+        // a mesh stayed at rest while clips moved the joints its vertices are on.
+        for (var m = 0; m < meshes.Count; m++)
+        {
+            if (joints.Any(j => j.Name == meshes[m].Name)) throw new InvalidDataException($"a node is named {meshes[m].Name}, a name the unit's meshes take.");
+            joints.Add(new(meshes[m].Name, 0, [0, 0, 0], [0, 0, 0, 1], [1, 1, 1]));
+            meshes[m] = meshes[m] with { Joint = joints.Count - 1 };
+        }
         var used = meshes.SelectMany(m => m.Parts.Select(p => p.Material)).Distinct().ToList();
         var missing = used.Where(m => !materials.ContainsKey(m)).ToList();
         if (missing.Count > 0) throw new InvalidDataException($"materials names no resource for the model's {string.Join(", ", missing)}.");
