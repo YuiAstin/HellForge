@@ -10,6 +10,11 @@ Unreleased, and a release renames that section ([CONTRIBUTING.md](CONTRIBUTING.m
 
 On `dev`, since 0.5.0-beta.
 
+### For mod makers
+
+- **Attachments on weapons with weapon levels.** An attachment a mod adds to a primary was held but missing from its
+  Customize screen. It now shows there from weapon level 1.
+
 ## 0.5.0-beta (2026-11-18)
 
 [Release](https://github.com/SkyeShade/HellForge/releases/tag/v0.5.0-beta). Engine 0.1.58, mod SDK 20.
