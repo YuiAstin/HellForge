@@ -54,6 +54,8 @@ On `dev`, since 0.5.0-beta.
 
 ### Fixed
 
+- **Fewer crashes in the NVIDIA driver at startup.** The in-game editor made a hidden swap chain while the game was
+  already drawing, which could crash `nvwgf2umx.dll` 15 to 20 s after the start. It now uses what the overlay host found.
 - **Mods' explosions and projectiles in the editor's pickers.** A mod's explosions were missing from the explosion picker
   when the game loaded its projectiles after its entities. The editor now looks again once they load. Mods' projectiles
   are in the projectile picker too, under Mods, with their names.
